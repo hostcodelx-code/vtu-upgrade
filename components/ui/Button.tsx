@@ -1,82 +1,96 @@
 import React from 'react';
 import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
+  TouchableOpacity,
   Text,
+  ActivityIndicator,
   ViewStyle,
+  TextStyle,
 } from 'react-native';
-import { Colors, FontWeight, BorderRadius } from '../../constants/theme';
+import { Colors } from '@/constants/colors';
 
-interface Props {
-  label: string;
+interface ButtonProps {
+  title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
+  textStyle?: TextStyle;
+  fullWidth?: boolean;
 }
 
 export function Button({
-  label,
+  title,
   onPress,
   variant = 'primary',
-  loading,
-  disabled,
+  size = 'md',
+  loading = false,
+  disabled = false,
   style,
-}: Props) {
-  const bg = {
-    primary: Colors.primary,
-    secondary: Colors.primaryLight,
-    danger: Colors.error,
-    ghost: 'transparent',
-  }[variant];
-  const fg = {
-    primary: Colors.textInverse,
-    secondary: Colors.primaryDark,
-    danger: Colors.textInverse,
-    ghost: Colors.primary,
-  }[variant];
+  textStyle,
+  fullWidth = true,
+}: ButtonProps) {
+  const isDisabled = disabled || loading;
+
+  // 1. Define Container Variants
+  const variants = {
+    primary: 'bg-primary', // Assumes 'primary' is defined in your tailwind.config.js
+    secondary: 'bg-accent',
+    outline: 'bg-transparent border-[1.5px] border-primary',
+    ghost: 'bg-transparent',
+    danger: 'bg-error',
+  };
+
+  // 2. Define Size Variants
+  const sizes = {
+    sm: 'px-4 py-2 min-h-[36px]',
+    md: 'px-6 py-3 min-h-[48px]',
+    lg: 'px-8 py-4 min-h-[56px]',
+  };
+
+  // 3. Define Text Color Variants
+  const textVariants = {
+    primary: 'text-white',
+    secondary: 'text-white',
+    outline: 'text-primary',
+    ghost: 'text-primary',
+    danger: 'text-white',
+  };
+
+  const textSizes = {
+    sm: 'text-sm',
+    md: 'text-base',
+    lg: 'text-lg',
+  };
 
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={onPress}
-      disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.base,
-        { backgroundColor: bg },
-        variant === 'ghost' && styles.ghostBorder,
-        disabled && styles.disabled,
-        pressed && { opacity: 0.75, transform: [{ scale: 0.98 }] },
-        style,
-      ]}
+      disabled={isDisabled}
+      activeOpacity={0.8}
+      className={`
+        flex-row items-center justify-center rounded-md
+        ${variants[variant]}
+        ${sizes[size]}
+        ${fullWidth ? 'w-full' : ''}
+        ${isDisabled ? 'opacity-50' : ''}
+      `}
+      style={style}
     >
       {loading ? (
-        <ActivityIndicator color={fg} size="small" />
+        <ActivityIndicator
+          size="small"
+          color={variant === 'primary' ? '#FFFFFF' : Colors.primary}
+        />
       ) : (
-        <Text style={[styles.label, { color: fg }]}>{label}</Text>
+        <Text 
+          className={`font-semibold text-center ${textVariants[variant]} ${textSizes[size]}`}
+          style={textStyle}
+        >
+          {title}
+        </Text>
       )}
-    </Pressable>
+    </TouchableOpacity>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {
-    height: 54,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  ghostBorder: {
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  label: {
-    fontSize: 16,
-    fontFamily: FontWeight.semiBold,
-  },
-});

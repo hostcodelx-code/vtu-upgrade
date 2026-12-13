@@ -6,6 +6,8 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
+ajangodev-firebase-adminsdk-fbsvc-2090be1d44.json
+google-services.json
 
 # native
 *.orig.*
@@ -23,6 +25,8 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
+storage/
+
 # macos
 .DS_Store
 *.pem
@@ -33,3 +37,5 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+ajangodev-firebase-adminsdk-fbsvc-2090be1d44.json
+*firebase-adminsdk*.json

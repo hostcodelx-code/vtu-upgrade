@@ -1,0 +1,40 @@
+#APK
+
+eas build -p android --profile preview
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "ios": {
+        "buildType": "simulator"
+      }
+    },
+    "production": {
+      "ios": {
+        "buildType": "release"
+      }
+    }
+  }
+}
+
+
+#IOS
+
+
+eas build -p ios --profile preview
+
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "ios": {
+        "buildType": "simulator"
+      }
+    },
+    "production": {
+      "ios": {
+        "buildType": "release"
+      }
+    }
+  }
+}

@@ -1,78 +1,99 @@
 import React, { useState } from 'react';
 import {
-  TextInput,
-  TextInputProps,
-  StyleSheet,
-  Text,
   View,
+  TextInput,
+  Text,
+  TouchableOpacity,
+  TextInputProps,
   ViewStyle,
-  TextStyle,
 } from 'react-native';
-import { Colors, FontWeight, BorderRadius } from '../../constants/theme';
+import { Eye, EyeOff } from 'lucide-react-native';
+import { Colors } from '@/constants/colors';
 
-interface Props extends TextInputProps {
+interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
+  hint?: string;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
   containerStyle?: ViewStyle;
+  isPassword?: boolean;
 }
 
-export function Input({ label, error, containerStyle, style, ...rest }: Props) {
-  const [focused, setFocused] = useState(false);
+export function Input({
+  label,
+  error,
+  hint,
+  leftIcon,
+  rightIcon,
+  containerStyle,
+  isPassword = false,
+  secureTextEntry,
+  ...props
+}: InputProps) {
+  const [showPassword, setShowPassword] = useState(false);
+
+  const isSecure = isPassword ? !showPassword : secureTextEntry;
 
   return (
-    <View style={containerStyle}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
-      <TextInput
-        {...rest}
-        onFocus={(e) => {
-          setFocused(true);
-          rest.onFocus?.(e);
+    <View className="mb-4" style={containerStyle}>
+      {label && (
+        <Text 
+          className="text-sm font-medium mb-1" 
+          style={{ color: Colors.textSecondary }}
+        >
+          {label}
+        </Text>
+      )}
+
+      <View 
+        className={`flex-row items-center border-[1.5px] rounded-md min-h-[52px]`}
+        style={{ 
+          backgroundColor: Colors.surface,
+          borderColor: error ? Colors.error : Colors.border 
         }}
-        onBlur={(e) => {
-          setFocused(false);
-          rest.onBlur?.(e);
-        }}
-        placeholderTextColor={Colors.textMuted}
-        style={[
-          styles.input,
-          focused && styles.focused,
-          error ? styles.errorBorder : null,
-          style as TextStyle,
-        ]}
-      />
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      >
+        {leftIcon && (
+          <View className="pl-4">
+            {leftIcon}
+          </View>
+        )}
+
+        <TextInput
+          className={`flex-1 px-4 text-base font-normal h-full ${leftIcon ? 'pl-2' : ''} ${isPassword || rightIcon ? 'pr-2' : ''}`}
+          style={{ color: Colors.textPrimary }}
+          placeholderTextColor={Colors.textMuted}
+          secureTextEntry={isSecure}
+          autoCapitalize="none"
+          {...props}
+        />
+
+        {isPassword ? (
+          <TouchableOpacity
+            className="pr-4"
+            onPress={() => setShowPassword(v => !v)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            {showPassword ? (
+              <EyeOff size={18} color={Colors.textMuted} />
+            ) : (
+              <Eye size={18} color={Colors.textMuted} />
+            )}
+          </TouchableOpacity>
+        ) : rightIcon ? (
+          <View className="pr-4">{rightIcon}</View>
+        ) : null}
+      </View>
+
+      {error ? (
+        <Text className="text-xs font-normal mt-1" style={{ color: Colors.error }}>
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text className="text-xs font-normal mt-1" style={{ color: Colors.textMuted }}>
+          {hint}
+        </Text>
+      ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  label: {
-    fontSize: 13,
-    fontFamily: FontWeight.medium,
-    color: Colors.textPrimary,
-    marginBottom: 6,
-  },
-  input: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1.5,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    height: 54,
-    fontSize: 15,
-    fontFamily: FontWeight.regular,
-    color: Colors.textPrimary,
-  },
-  focused: {
-    borderColor: Colors.primary,
-  },
-  errorBorder: {
-    borderColor: Colors.error,
-  },
-  errorText: {
-    color: Colors.error,
-    fontSize: 12,
-    fontFamily: FontWeight.regular,
-    marginTop: 4,
-  },
-});

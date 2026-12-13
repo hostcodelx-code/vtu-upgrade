@@ -1,193 +1,343 @@
 import React, {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
   useState,
+  useCallback,
 } from 'react';
-import {
-  authService,
-  vtuService,
-  ApiUser,
-  ApiTransaction,
-} from '../lib/services';
-import type { Transaction, TxnType, TxnStatus } from '../types';
 
-interface AuthContextValue {
-  loading: boolean;
-  initializing: boolean;
-  profile: ApiUser | null;
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '@/services/api';
+import { storage } from '@/services/storage';
+
+// =========================
+// TYPES
+// =========================
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  phone?: string;
+}
+
+interface Wallet {
+  id: number;
+  user_id: number;
+  customer_code: string;
+  total: number;
+  status: string;
+}
+
+interface BankAccount {
+  account_no: string;
+  account_name: string;
+  bank_name: string;
+}
+
+interface GatewayEnablers {
+  monnify: boolean;
+  paystack: boolean;
+  palmpay: boolean;
+  opay: boolean;
+}
+
+interface Transaction {
+  id: number;
+  reference: string;
+  reference_main: string;
+  type: string;
+  details: string;
+  amount: string;
+  status: string;
+  created_at: string;
+}
+
+interface Network {
+  id: number;
+  title: string;
+  slug: string;
+  logo: string;
+  status: string;
+}
+
+interface Plan {
+  id: number;
+  title: string;
+  status: string;
+  network_id: number;
+  amount_user: number;
+}
+
+// =========================
+// CONTEXT TYPE
+// =========================
+
+interface AuthContextType {
+  user: User | null;
+  wallet: Wallet | null;
+  accounts: BankAccount[];
+  gateway_enablers: GatewayEnablers | null;
   transactions: Transaction[];
-  transactionsLoading: boolean;
-  refreshProfile: () => Promise<void>;
-  refreshTransactions: () => Promise<void>;
+  networks: Network[];
+  plans: Record<number, Plan[]>;
+
+  loading: boolean;
+
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (
-    email: string,
-    password: string,
-    fullName: string,
-    phone: string
-  ) => Promise<void>;
+  signUp: (data: any) => Promise<void>; // Add this line
   signOut: () => Promise<void>;
+
+  refreshUser: () => Promise<void>;
+  refreshWallet: () => Promise<void>;
+  refreshAccounts: () => Promise<void>;
+  refreshTransactions: () => Promise<void>;
+  refreshNetworks: () => Promise<void>;
+  refreshPlans: (networkId: number) => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const AuthContext = createContext<AuthContextType | null>(null);
 
-function mapTransaction(t: ApiTransaction): Transaction {
-  const status: TxnStatus =
-    t.status === 'failed' || t.status === 'error'
-      ? 'failed'
-      : t.status === 'pending'
-        ? 'pending'
-        : 'successful';
-  const type = t.type as TxnType;
-  return {
-    id: String(t.id),
-    user_id: '',
-    type: [
-      'airtime',
-      'data',
-      'cable',
-      'electricity',
-      'exam_pin',
-    ].includes(type)
-      ? type
-      : 'airtime',
-    network: t.network ?? null,
-    detail: t.detail ?? t.phone_number ?? '-',
-    amount: Number(t.amount),
-    status,
-    reference: t.reference ?? '',
-    created_at: t.created_at,
-  };
-}
+// =========================
+// PROVIDER
+// =========================
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [loading, setLoading] = useState(false);
-  const [initializing, setInitializing] = useState(true);
-  const [profile, setProfile] = useState<ApiUser | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [accounts, setAccounts] = useState<BankAccount[]>([]);
+  const [gateway_enablers, setGatewayEnablers] = useState<GatewayEnablers | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [transactionsLoading, setTransactionsLoading] = useState(false);
+  const [networks, setNetworks] = useState<Network[]>([]);
+  const [plans, setPlans] = useState<Record<number, Plan[]>>({});
 
-  const refreshProfile = useCallback(async () => {
-    try {
-      const user = await authService.getProfile();
-      setProfile(user);
-    } catch {
-      setProfile(null);
+  const [loading, setLoading] = useState(true);
+
+  // =========================
+  // LOAD SESSION
+  // =========================
+  const loadSession = useCallback(async () => {
+    const token = await AsyncStorage.getItem('token');
+
+    if (!token) {
+      setLoading(false);
+      return;
     }
-  }, []);
 
-  const refreshTransactions = useCallback(async () => {
-    setTransactionsLoading(true);
     try {
-      const list = await vtuService.getTransactions();
-      setTransactions(list.map(mapTransaction));
-    } catch {
-      setTransactions([]);
-    } finally {
-      setTransactionsLoading(false);
-    }
-  }, []);
-
-  const loadAll = useCallback(async () => {
-    await Promise.all([refreshProfile(), refreshTransactions()]);
-  }, [refreshProfile, refreshTransactions]);
-
-  useEffect(() => {
-    (async () => {
-      const stored = await authService.getStoredUser();
-      if (stored) {
-        setProfile(stored);
-        loadAll();
-      }
-      setInitializing(false);
-    })();
-  }, [loadAll]);
-
-  const signIn = useCallback(async (email: string, password: string) => {
-    setLoading(true);
-    try {
-      const user = await authService.login(email, password);
-      setProfile(user);
-      loadAll();
+      await Promise.all([
+        refreshUser(),
+        refreshWallet(),
+        refreshAccounts(),
+        refreshTransactions(),
+        refreshNetworks(),
+      ]);
+    } catch (err) {
+      console.log('Session load error:', err);
     } finally {
       setLoading(false);
     }
-  }, [loadAll]);
-
-  const signUp = useCallback(
-    async (email: string, password: string, fullName: string, phone: string) => {
-      setLoading(true);
-      try {
-        const user = await authService.register({
-          name: fullName,
-          email,
-          phone,
-          password,
-        });
-        setProfile(user);
-        loadAll();
-      } finally {
-        setLoading(false);
-      }
-    },
-    [loadAll]
-  );
-
-  const signOut = useCallback(async () => {
-    await authService.logout();
-    setProfile(null);
-    setTransactions([]);
   }, []);
 
-  const value = useMemo(
-    () => ({
-      loading,
-      initializing,
-      profile,
-      transactions,
-      transactionsLoading,
-      refreshProfile,
-      refreshTransactions,
-      signIn,
-      signUp,
-      signOut,
-    }),
-    [
-      loading,
-      initializing,
-      profile,
-      transactions,
-      transactionsLoading,
-      refreshProfile,
-      refreshTransactions,
-      signIn,
-      signUp,
-      signOut,
-    ]
-  );
+  useEffect(() => {
+    loadSession();
+  }, [loadSession]);
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  // =========================
+  // LOGIN
+  // =========================
+  const signIn = async (email: string, password: string) => {
+    const res = await api.post('/auth/login', { email, password });
+
+    const { token, user } = res.data;
+
+    await AsyncStorage.setItem('token', token);
+    setUser(user);
+
+    await Promise.all([
+      refreshWallet(),
+      refreshAccounts(),
+      refreshTransactions(),
+      refreshNetworks(),
+    ]);
+  };
+
+  // =========================
+  // REGISTER
+  // =========================
+  const signUp = async (registrationData: any) => {
+    try {
+      // 1. Call the register endpoint
+      const res = await api.post('/auth/register', registrationData);
+
+      // 2. Extract token and user (assuming your backend returns these on success)
+      const { token, user } = res.data.data;
+
+      // 3. Save token to storage
+      await AsyncStorage.setItem('token', token);
+
+      // 4. Update state
+      setUser(user);
+
+      // 5. Fetch initial data for the new user
+      await Promise.all([
+        refreshWallet(),
+        refreshAccounts(),
+        refreshTransactions(),
+        refreshNetworks(),
+      ]);
+      
+    } catch (err) {
+      // Re-throw to be handled by the UI (Toast/Alert)
+      throw err;
+    }
+  };
+
+  // =========================
+  // LOGOUT
+  // =========================
+  const signOut = async () => {
+    try {
+      // 1. Clear API token
+      await AsyncStorage.removeItem('token');
+
+      // 2. Clear SecureStore (biometric + credentials)
+      await storage.clearAuthStorage();
+
+      // 3. Reset all app state
+      setUser(null);
+      setWallet(null);
+      setAccounts([]);
+      setGatewayEnablers([]);
+      setTransactions([]);
+      setNetworks([]);
+      setPlans({});
+    } catch (err) {
+      console.log('SignOut error:', err);
+    }
+  };
+
+  // =========================
+  // USER
+  // =========================
+  const refreshUser = useCallback(async () => {
+    const res = await api.get('/user/me');
+    setUser(res.data);
+  }, []);
+
+  // =========================
+  // WALLET
+  // =========================
+  const refreshWallet = useCallback(async () => {
+    const res = await api.get('/user/wallet');
+    setWallet(res.data);
+  }, []);
+
+  // =========================
+  // ACCOUNTS
+  // =========================
+  const refreshAccounts = useCallback(async () => {
+    const res = await api.get('/user/accounts');
+
+    try {
+      const parsed =
+        typeof res.data?.accounts === 'string'
+          ? JSON.parse(res.data.accounts)
+          : res.data?.accounts ?? [];
+
+      const parsedGatewayEnablers =
+        typeof res.data?.gateway_enablers === 'string'
+          ? JSON.parse(res.data.gateway_enablers)
+          : res.data?.gateway_enablers ?? [];
+
+      setAccounts(parsed);
+      setGatewayEnablers(parsedGatewayEnablers);
+
+    } catch (err) {
+      setAccounts([]);
+      setGatewayEnablers([])
+    }
+  }, []);
+
+  // =========================
+  // TRANSACTIONS
+  // =========================
+  const refreshTransactions = useCallback(async () => {
+    const res = await api.get('/user/transactions');
+
+    try {
+      const parsed = res.data?.data ?? [];
+      setTransactions(parsed);
+    } catch (err) {
+      console.log('Transactions parse error:', err);
+      setTransactions([]);
+    }
+  }, []);
+
+  // =========================
+  // NETWORKS
+  // =========================
+  const refreshNetworks = useCallback(async () => {
+    try {
+      const res = await api.get('/services/networks');
+      setNetworks(res.data || []);
+    } catch (err) {
+      console.log('Networks error:', err);
+      setNetworks([]);
+    }
+  }, []);
+
+  // =========================
+  // PLANS (BY NETWORK)
+  // =========================
+  const refreshPlans = useCallback(async (networkId: number) => {
+    try {
+      // ✅ prevent duplicate fetch
+      if (plans[networkId]) return;
+
+      const res = await api.get(`/services/plans/${networkId}`);
+
+      setPlans((prev) => ({
+        ...prev,
+        [networkId]: res.data || [],
+      }));
+    } catch (err) {
+      console.log('Plans error:', err);
+    }
+  }, [plans]);
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        wallet,
+        accounts,
+        transactions,
+        networks,
+        plans,
+        gateway_enablers,
+        loading,
+        signIn,
+        signUp, // Add this here
+        signOut,
+        refreshUser,
+        refreshWallet,
+        refreshAccounts,
+        refreshTransactions,
+        refreshNetworks,
+        refreshPlans,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
+// =========================
+// HOOK
+// =========================
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
-}
-
-export function getUserName(user: ApiUser | null): string {
-  if (!user) return '';
-  return user.full_name ?? user.name ?? '';
-}
-
-export function getUserBalance(user: ApiUser | null): number {
-  if (!user) return 0;
-  return Number(user.balance ?? user.wallet ?? 0);
-}
-
-export function formatNaira(amount: number): string {
-  return `₦${Number(amount).toLocaleString('en-NG', { maximumFractionDigits: 2 })}`;
 }

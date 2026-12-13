@@ -1,239 +1,243 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
   View,
+  Text,
+  TouchableOpacity,
+  Alert,
+  Switch,
+  ScrollView,
+  Pressable,
+  Image
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+import { Phone, Zap, CheckCircle2, BookUser, Search, Settings2Icon } from 'lucide-react-native';
 import {
-  Bell,
   ChevronRight,
-  Fingerprint,
+  Lock,
   LogOut,
-  Shield,
+  Fingerprint,
+  ShieldCheck,
+  Bell,
+  CircleHelp
 } from 'lucide-react-native';
-import { Colors, FontSize, FontWeight, BorderRadius, Spacing } from '../../constants/theme';
-import { Card } from '../../components/ui/Card';
-import { Input } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
-import { useAuth, getUserName, getUserBalance, formatNaira } from '../../context/AuthContext';
-import { api } from '../../lib/services';
+import { Colors } from '@/constants/colors';
+import { storage } from '@/services/storage';
+
+/**
+ * Reusable Row Component
+ */
+const SettingRow = ({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: any;
+  label: string;
+  onPress: () => void;
+}) => (
+  <Pressable 
+    className="flex-row items-center p-4 active:bg-[#F9F9F9]" 
+    onPress={onPress}
+  >
+    <View className="w-9 h-9 rounded-[10px] items-center justify-center mr-3">
+      {icon}
+    </View>
+    <Text 
+      className="flex-1 text-base font-medium" 
+      style={{ color: Colors.textPrimary }}
+    >
+      {label}
+    </Text>
+    <ChevronRight size={18} color="#C7C7CC" />
+  </Pressable>
+);
 
 export default function SettingsScreen() {
-  const { profile, signOut, refreshProfile } = useAuth();
-  const [fullName, setFullName] = useState(getUserName(profile));
-  const [phone, setPhone] = useState(
-    typeof profile?.phone === 'string' ? profile.phone : ''
-  );
-  const [saving, setSaving] = useState(false);
-  const [notifications, setNotifications] = useState(true);
-  const [biometrics, setBiometrics] = useState(false);
+  const { user, signOut } = useAuth();
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
 
-  async function handleSave() {
-    setSaving(true);
-    try {
-      await api.put('/user', { name: fullName.trim(), phone: phone.trim() });
-      await refreshProfile();
-      Alert.alert('Saved', 'Your profile has been updated.');
-    } catch {
-      Alert.alert('Error', 'Could not save your profile. Try again.');
-    } finally {
-      setSaving(false);
-    }
-  }
+  useEffect(() => {
+    (async () => {
+      const enabled = await storage.getBiometricEnabled();
+      setBiometricEnabled(enabled);
+    })();
+  }, []);
 
-  const prefs: { icon: React.ReactNode; label: string; value: boolean; set: (v: boolean) => void }[] = [
-    { icon: <Bell size={20} color={Colors.textSecondary} />, label: 'Push notifications', value: notifications, set: setNotifications },
-    { icon: <Fingerprint size={20} color={Colors.textSecondary} />, label: 'Biometric login', value: biometrics, set: setBiometrics },
-  ];
+  const toggleBiometric = async (value: boolean) => {
+    setBiometricEnabled(value);
+    await storage.setBiometricEnabled(value);
+  };
+
+  const handleLogout = async () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          router.replace('/(auth)/login');
+        },
+      },
+    ]);
+  };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>Settings</Text>
+    <SafeAreaView className="flex-1 bg-[#F2F2F7]" edges={['top']}>
+      {/* Header */}
+      <View className="px-6 py-4">
+        <View className="flex-row justify-between items-center mb-6">
+        <View>
+          <Text className="text-xs text-gray-500 uppercase tracking-widest">
+            Manage Actions
+          </Text>
+          <Text
+            className="text-dark text-2xl tracking-tight"
+            style={{ fontFamily: 'Poppins-Bold' }}
+          >
+            Settings
+          </Text>
+          
+        </View>
 
-        <Card style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(getUserName(profile) || 'U').charAt(0).toUpperCase()}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.profileName}>{getUserName(profile) || 'Unnamed user'}</Text>
-            <Text style={styles.profileSub}>{profile?.email || 'No email'}</Text>
-          </View>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{formatNaira(getUserBalance(profile))}</Text>
-          </View>
-        </Card>
+        <View className="w-10 h-10 rounded-full bg-white items-center justify-center shadow">
+          <Settings2Icon size={20} color={Colors.primary} />
+        </View>
+      </View>
+      </View>
 
-        <Text style={styles.sectionLabel}>Edit profile</Text>
-        <Card style={{ marginBottom: Spacing.lg }}>
-          <Input
-            label="Full name"
-            value={fullName}
-            onChangeText={setFullName}
-            placeholder="Your name"
-            containerStyle={{ marginBottom: Spacing.md }}
-          />
-          <Input
-            label="Phone number"
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="08012345678"
-            keyboardType="phone-pad"
-            containerStyle={{ marginBottom: Spacing.md }}
-          />
-          <Button label="Save Changes" onPress={handleSave} loading={saving} />
-        </Card>
-
-        <Text style={styles.sectionLabel}>Preferences</Text>
-        <Card style={{ marginBottom: Spacing.lg }}>
-          {prefs.map((row, idx) => (
-            <View key={row.label} style={[styles.prefRow, idx > 0 && styles.prefDivider]}>
-              {row.icon}
-              <Text style={styles.prefLabel}>{row.label}</Text>
-              <Switch
-                value={row.value}
-                onValueChange={row.set}
-                trackColor={{ false: Colors.border, true: Colors.primary }}
-                thumbColor="#FFFFFF"
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 24, paddingBottom: 40 }}
+      >
+        {/* ================= PROFILE CARD ================= */}
+        <View 
+          className="bg-white rounded-[24px] p-6 items-center mb-6 shadow-sm"
+          style={{ 
+            elevation: 3,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.05,
+            shadowRadius: 8,
+          }}
+        >
+          <View className="relative mb-4">
+            <View 
+              className="w-[100px] h-[100px] bg-[#F8F9FB] rounded-[24px] justify-center items-center shadow-lg"
+              style={{ 
+                shadowColor: Colors.primary, 
+                shadowOffset: { width: 0, height: 10 },
+                shadowOpacity: 0.1,
+                shadowRadius: 20,
+                elevation: 5 
+              }}
+            >
+              <Image
+                source={require('../../assets/images/favicon.png')}
+                className="w-[70px] h-[70px]"
+                resizeMode="contain"
               />
             </View>
-          ))}
-        </Card>
 
-        <Text style={styles.sectionLabel}>Account</Text>
-        <Card style={{ marginBottom: Spacing.lg }}>
-          <Pressable
-            onPress={() => router.push('/(auth)/forgotpassword')}
-            style={styles.linkRow}
+            <View className="absolute bottom-0 right-0 bg-[#4CD964] p-1 rounded-full border-2 border-white">
+              <ShieldCheck size={12} color="#fff" />
+            </View>
+          </View>
+
+          <Text 
+            className="text-xl font-bold" 
+            style={{ color: Colors.textPrimary }}
           >
-            <Shield size={20} color={Colors.textSecondary} />
-            <Text style={styles.linkLabel}>Change password</Text>
-            <ChevronRight size={18} color={Colors.textMuted} />
-          </Pressable>
-          <View style={styles.linkDivider} />
-          <Pressable onPress={() => signOut()} style={styles.linkRow}>
-            <LogOut size={20} color={Colors.error} />
-            <Text style={[styles.linkLabel, { color: Colors.error }]}>Sign out</Text>
-          </Pressable>
-        </Card>
+            {`${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || '....'}
+          </Text>
 
-        <Text style={styles.versionText}>SwiftPay v1.0.0</Text>
+          <Text 
+            className="text-sm mt-1" 
+            style={{ color: Colors.textSecondary }}
+          >
+            {user?.email ?? 'No email available'}
+          </Text>
+        </View>
+
+        {/* ================= SECURITY ================= */}
+        <Text 
+          className="text-[13px] font-semibold uppercase ml-2 mb-2 tracking-[0.5px]" 
+          style={{ color: Colors.textSecondary }}
+        >
+          Security & Privacy
+        </Text>
+
+        <View className="bg-white rounded-[16px] overflow-hidden mb-6">
+          <SettingRow
+            icon={<Lock size={20} color={Colors.primary} />}
+            label="Change Password"
+            onPress={() => router.push('/changepassword')}
+          />
+
+          <View className="h-[1px] bg-[#F2F2F7] ml-16" />
+
+          <View className="flex-row items-center p-4">
+            <View className="w-9 h-9 rounded-[10px] items-center justify-center mr-3">
+              <Fingerprint size={20} color={Colors.primary} />
+            </View>
+
+            <Text 
+              className="flex-1 text-base font-medium" 
+              style={{ color: Colors.textPrimary }}
+            >
+              Biometric Login
+            </Text>
+
+            <Switch
+              value={biometricEnabled}
+              onValueChange={toggleBiometric}
+              trackColor={{ false: '#D1D1D6', true: Colors.primary }}
+              thumbColor="#fff"
+            />
+          </View>
+        </View>
+
+        {/* ================= PREFERENCES ================= */}
+        <Text 
+          className="text-[13px] font-semibold uppercase ml-2 mb-2 tracking-[0.5px]" 
+          style={{ color: Colors.textSecondary }}
+        >
+          Preferences
+        </Text>
+
+        <View className="bg-white rounded-[16px] overflow-hidden mb-6">
+          <SettingRow
+            icon={<Bell size={20} color="#5856D6" />}
+            label="Notifications"
+            onPress={() => {}}
+          />
+
+          <View className="h-[1px] bg-[#F2F2F7] ml-16" />
+
+          <SettingRow
+            icon={<CircleHelp size={20} color="#FF9500" />}
+            label="Help & Support"
+            onPress={() => {}}
+          />
+        </View>
+
+        {/* ================= LOGOUT ================= */}
+        <TouchableOpacity
+          className="flex-row items-center justify-center p-4 rounded-[16px] bg-[#FFF2F2] mb-4"
+          onPress={handleLogout}
+          activeOpacity={0.7}
+        >
+          <LogOut size={20} color="#FF3B30" className="mr-2" />
+          <Text className="text-base font-bold text-[#FF3B30]">Sign Out</Text>
+        </TouchableOpacity>
+
+        <Text className="text-center text-[#C7C7CC] text-[12px] mt-6">
+          EasyVTU v1.0.1
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  scroll: {
-    padding: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-  },
-  title: {
-    fontSize: FontSize.xxl,
-    fontFamily: FontWeight.bold,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.lg,
-  },
-  profileCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    marginBottom: Spacing.lg,
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: FontSize.xl,
-    fontFamily: FontWeight.bold,
-    color: Colors.primary,
-  },
-  profileName: {
-    fontSize: FontSize.md,
-    fontFamily: FontWeight.semiBold,
-    color: Colors.textPrimary,
-  },
-  profileSub: {
-    fontSize: FontSize.sm,
-    fontFamily: FontWeight.regular,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  badge: {
-    backgroundColor: Colors.successLight,
-    borderRadius: BorderRadius.full,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  badgeText: {
-    fontSize: FontSize.sm,
-    fontFamily: FontWeight.semiBold,
-    color: Colors.success,
-  },
-  sectionLabel: {
-    fontSize: FontSize.sm,
-    fontFamily: FontWeight.semiBold,
-    color: Colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  prefRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  prefDivider: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-  },
-  prefLabel: {
-    flex: 1,
-    fontSize: FontSize.md,
-    fontFamily: FontWeight.regular,
-    color: Colors.textPrimary,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  linkDivider: {
-    height: 1,
-    backgroundColor: Colors.borderLight,
-    marginVertical: Spacing.xs,
-  },
-  linkLabel: {
-    flex: 1,
-    fontSize: FontSize.md,
-    fontFamily: FontWeight.regular,
-    color: Colors.textPrimary,
-  },
-  versionText: {
-    textAlign: 'center',
-    color: Colors.textMuted,
-    fontFamily: FontWeight.regular,
-    fontSize: FontSize.xs,
-    marginTop: Spacing.md,
-  },
-});

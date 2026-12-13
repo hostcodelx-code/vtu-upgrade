@@ -1,30 +1,52 @@
-export type TxnType = 'airtime' | 'data' | 'cable' | 'electricity' | 'exam_pin';
-
-export type TxnStatus = 'pending' | 'successful' | 'failed';
-
-export interface Profile {
+export interface UserProfile {
   id: string;
+  user_id: string;
   full_name: string;
+  email: string;
   phone: string;
-  balance: number;
+  avatar_url: string | null;
   created_at: string;
+  updated_at: string;
+}
+
+export interface Wallet {
+  id: string;
+  user_id: string;
+  balance: number;
+  currency: string;
+  updated_at: string;
 }
 
 export interface Transaction {
   id: string;
   user_id: string;
-  type: TxnType;
-  network: string | null;
-  detail: string;
+  type: 'airtime' | 'data';
+  network: string;
+  phone_number: string;
   amount: number;
-  status: TxnStatus;
+  plan_name: string | null;
+  status: 'pending' | 'success' | 'failed';
   reference: string;
   created_at: string;
 }
 
-export interface NetworkOption {
-  id: 'MTN' | 'Airtel' | 'Glo' | '9mobile';
+export interface DataPlan {
+  id: string;
+  network: string;
   name: string;
-  color: string;
-  short: string;
+  data_size: string;
+  validity: string;
+  price: number;
+  is_active: boolean;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string | undefined;
+}
+
+export interface ToastMessage {
+  id: string;
+  message: string;
+  type: 'success' | 'error' | 'info' | 'warning';
 }

@@ -1,126 +1,165 @@
 import React, { useState } from 'react';
 import {
+  View,
+  Text,
+  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
-  Text,
-  View,
 } from 'react-native';
-import { authService } from '../../lib/services';
-import { Colors, FontSize, FontWeight, BorderRadius, Spacing } from '../../constants/theme';
-import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Input';
+import { router } from 'expo-router';
+import { Mail, ArrowLeft } from 'lucide-react-native';
+
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { ToastContainer } from '@/components/ui/Toast';
+import { useToast } from '@/hooks/useToast';
+import { api } from '@/services/api';
+
+import { Colors } from '@/constants/colors';
 
 export default function ForgotPasswordScreen() {
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { toasts, showToast, removeToast } = useToast();
 
-  async function handleReset() {
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  const validate = () => {
+    const newErrors = {};
+
     if (!email.trim()) {
-      setError('Enter your email address.');
-      return;
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = 'Enter a valid email address';
     }
-    setError(null);
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleResetPassword = async () => {
+    if (!validate()) return;
+
     setLoading(true);
-    try {
-      await authService.forgotPassword(email.trim());
-      setSent(true);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Could not send reset email.';
-      setError(msg.replace(/^Error:\s*/, ''));
-    } finally {
-      setLoading(false);
+
+   try {
+    const response = await api.post('/auth/forgot', {
+        email: email.trim(),
+    });
+
+    const data = response.data;
+
+    if (!data.status) {
+        throw new Error(data.message || 'Failed to send reset link');
     }
-  }
+
+    showToast(
+        data.message || 'Password reset successful. Check your email!',
+        'success'
+    );
+
+    setTimeout(() => {
+        if (router.canGoBack()) {
+        router.back();
+        } else {
+        router.replace('/login');
+        }
+    }, 2500);
+
+    } catch (err) {
+    showToast(
+        err?.response?.data?.message || err.message || 'Something went wrong',
+        'error'
+    );
+    } finally {
+    setLoading(false);
+    }
+  };
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: 60 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Reset password</Text>
-        <Text style={styles.subtitle}>
-          Enter your email and we&apos;ll send you a link to reset your password.
-        </Text>
+        {/* Back Button */}
+        <View className="flex-row items-center mb-8">
+          <TouchableOpacity
+            onPress={() => router.back()}
+            className="p-2 -ml-2 rounded-full"
+            activeOpacity={0.7}
+          >
+            <ArrowLeft size={24} color={Colors.text} />
+          </TouchableOpacity>
+        </View>
 
-        {sent ? (
-          <View style={styles.successBox}>
-            <Text style={styles.successText}>
-              Check your inbox — a reset link is on its way.
+        {/* Title */}
+        <View className="mb-8">
+          <Text
+            className="text-3xl mb-2"
+            style={{ fontFamily: 'Poppins-Bold', color: Colors.text }}
+          >
+            Reset Password
+          </Text>
+
+          <Text
+            className="text-base"
+            style={{ fontFamily: 'Poppins-Regular', color: Colors.textMuted }}
+          >
+            Enter your email and we’ll send you a password reset link.
+          </Text>
+        </View>
+
+        {/* Input */}
+        <View className="mb-6">
+          <Input
+            label="Email Address"
+            placeholder="you@email.com"
+            value={email}
+            onChangeText={(t) => {
+              setEmail(t);
+              setErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            error={errors.email}
+            leftIcon={<Mail size={18} color={Colors.textMuted} />}
+          />
+        </View>
+
+        {/* Button */}
+        <Button
+          title="Send Reset Link"
+          onPress={handleResetPassword}
+          loading={loading}
+          size="lg"
+          style={{ backgroundColor: Colors.primary }}
+        />
+
+        {/* Footer */}
+        <View className="mt-8 flex-row justify-center items-center">
+          <Text style={{ color: Colors.textMuted }}>
+            Remember your password?{' '}
+          </Text>
+
+          <TouchableOpacity onPress={() => router.back()}>
+            <Text
+              style={{
+                color: Colors.primary,
+                fontFamily: 'Poppins-SemiBold',
+              }}
+            >
+              Log In
             </Text>
-          </View>
-        ) : (
-          <>
-            {error ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{error}</Text>
-              </View>
-            ) : null}
-            <Input
-              label="Email"
-              placeholder="you@example.com"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-              style={{ marginBottom: Spacing.lg }}
-            />
-            <Button label="Send Reset Link" onPress={handleReset} loading={loading} />
-          </>
-        )}
+          </TouchableOpacity>
+        </View>
       </ScrollView>
+
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: Spacing.lg,
-  },
-  title: {
-    fontSize: FontSize.xxl,
-    fontFamily: FontWeight.bold,
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: FontSize.md,
-    fontFamily: FontWeight.regular,
-    color: Colors.textSecondary,
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xl,
-  },
-  errorBox: {
-    backgroundColor: Colors.errorLight,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-    marginBottom: Spacing.md,
-  },
-  errorText: {
-    color: Colors.error,
-    fontFamily: FontWeight.medium,
-    fontSize: FontSize.sm,
-  },
-  successBox: {
-    backgroundColor: Colors.successLight,
-    borderRadius: BorderRadius.md,
-    padding: Spacing.md,
-  },
-  successText: {
-    color: Colors.success,
-    fontFamily: FontWeight.medium,
-    fontSize: FontSize.sm,
-  },
-});
